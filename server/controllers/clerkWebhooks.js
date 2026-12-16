@@ -1,57 +1,42 @@
-import User from "../models/User.js";
-import { Webhook } from "svix";
 
-const clerkWebhooks = async (req, res) => {
-    try {
-        // Create a Svix instance with clerk webhook secret.
-        const whook = new Webhook(process.env.CLERK_WEBHOOK_SECRET);
+import express from "express";
+import "dotenv/config";
+import cors from "cors";
+import connectDB from "./configs/db.js";
+import { clerkMiddleware } from "@clerk/express";
+import clerkWebhooks from "./controllers/clerkWebhooks.js";
 
-        // Getting Headers
-        const headers = {
-            "svix-id": req.headers["svix-id"],
-            "svix-timestamp": req.headers["svix-timestamp"],
-            "svix-signature": req.headers["svix-signature"],
-        };
+const app = express();
 
-        // Verifying Headers
-        await whook.verify(JSON.stringify(req.body), headers);
+// Connect MongoDB
+connectDB();
 
-        const { type, data } = req.body;
+// Enable CORS
+app.use(cors());
 
-        const userData = {
-            _id: data.id,
-            email: data.email_addresses[0].email_address,
-            username: data.first_name + " " + data.last_name,
-            image: data.image_url,
-        };
+// Clerk Webhook Route
+// IMPORTANT: This must come before express.json()
+app.post(
+    "/api/clerk",
+    express.raw({ type: "application/json" }),
+    clerkWebhooks
+);
 
-        // Switch Cases for different Events
-        switch (type) {
-            case "user.created": {
-                await User.create(userData);
-                break;
-            }
+// Normal JSON middleware
+app.use(express.json());
 
-            case "user.updated": {
-                await User.findByIdAndUpdate(data.id, userData);
-                break;
-            }
+// Clerk authentication middleware
+app.use(clerkMiddleware());
 
-            case "user.deleted": {
-                await User.findByIdAndDelete(data.id);
-                break;
-            }
+// Test API
+app.get("/", (req, res) => {
+    res.send("API is working");
+});
 
-            default:
-                break;
-        }
+// Server port
+const PORT = process.env.PORT || 3000;
 
-        res.json({ success: true, message: "Webhook Received" });
-
-    } catch (error) {
-        console.log(error.message);
-        res.json({ success: false, message: error.message });
-    }
-};
-
-export default clerkWebhooks;
+// Start server
+app.listen(PORT, () => {
+    console.log(`Server running on port ${PORT}`);
+});
