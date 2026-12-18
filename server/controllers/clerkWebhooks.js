@@ -21,9 +21,10 @@ const clerkWebhooks = async (req, res) => {
 
         // Verify webhook payload
         const payload = req.body.toString("utf8");
-        const evt = whook.verify(payload, headers);
+whook.verify(payload, headers);
+const evt = JSON.parse(payload);
 
-        const { type, data } = evt;
+const { type, data } = evt;
 
         console.log("WEBHOOK EVENT TYPE:", type);
         console.log("WEBHOOK USER ID:", data?.id);
