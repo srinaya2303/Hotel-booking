@@ -4,31 +4,31 @@ import { Webhook } from "svix";
 
 const clerkWebhooks = async (req, res) => {
     try {
-        // Check webhook secret
         if (!process.env.CLERK_WEBHOOK_SECRET) {
             throw new Error("CLERK_WEBHOOK_SECRET is missing");
         }
 
-        // Create Svix instance
-        const whook = new Webhook(
-            process.env.CLERK_WEBHOOK_SECRET
-        );
+        const whook = new Webhook(process.env.CLERK_WEBHOOK_SECRET);
 
-        // Get webhook headers
         const headers = {
             "svix-id": req.headers["svix-id"],
             "svix-timestamp": req.headers["svix-timestamp"],
             "svix-signature": req.headers["svix-signature"],
         };
 
-        // Verify raw request body
         const payload = req.body.toString("utf8");
         const evt = whook.verify(payload, headers);
 
-        // Get event type and data
         const { type, data } = evt;
 
-        // Check data
+        // Debug logs
+        console.log("WEBHOOK EVENT TYPE:", type);
+        console.log(
+            "WEBHOOK EMAIL DATA:",
+            JSON.stringify(data?.email_addresses)
+        );
+        console.log("WEBHOOK USER ID:", data?.id);
+
         if (!data || !data.id) {
             return res.status(400).json({
                 success: false,
@@ -36,30 +36,57 @@ const clerkWebhooks = async (req, res) => {
             });
         }
 
-        // Get email safely
-        const email = data.email_addresses
-    ?.find((item) => item?.email_address)
-    ?.email_address || "";
+        // Get primary email safely
+        const email =
+            data.email_addresses?.find(
+                (item) => item?.id === data.primary_email_address_id
+            )?.email_address ||
+            data.email_addresses?.find(
+                (item) => item?.email_address
+            )?.email_address ||
+            "";
 
-        // Prepare user details
         const userData = {
-            _id: data.id,
-            email: email,
-            username: [data.first_name, data.last_name]
-                .filter(Boolean)
-                .join(" ") || "User",
+            username:
+                [data.first_name, data.last_name]
+                    .filter(Boolean)
+                    .join(" ") || "User",
             image: data.image_url || "",
         };
 
-        // Handle Clerk events
-        switch (type) {
+        if (email) {
+            userData.email = email;
+        }
 
+        switch (type) {
             case "user.created": {
+                if (!email) {
+                    return res.status(400).json({
+                        success: false,
+                        message: "Email not found in Clerk user data",
+                    });
+                }
+
                 await User.findByIdAndUpdate(
                     data.id,
-                    { $set: userData },
-                    { upsert: true, new: true, runValidators: true }
+                    {
+                        $set: {
+                            ...userData,
+                            email,
+                        },
+                        $setOnInsert: {
+                            _id: data.id,
+                            role: "user",
+                            recentSearchedCities: [],
+                        },
+                    },
+                    {
+                        upsert: true,
+                        new: true,
+                        runValidators: true,
+                    }
                 );
+
                 break;
             }
 
@@ -67,8 +94,12 @@ const clerkWebhooks = async (req, res) => {
                 await User.findByIdAndUpdate(
                     data.id,
                     { $set: userData },
-                    { new: true, runValidators: true }
+                    {
+                        new: true,
+                        runValidators: true,
+                    }
                 );
+
                 break;
             }
 
@@ -77,8 +108,10 @@ const clerkWebhooks = async (req, res) => {
                 break;
             }
 
-            default:
+            default: {
+                console.log("Unhandled Clerk event:", type);
                 break;
+            }
         }
 
         return res.status(200).json({
