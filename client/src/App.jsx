@@ -12,15 +12,18 @@ import Layout from "./pages/hotelOwner/Layout";
 import AddRoom from "./pages/hotelOwner/AddRoom";
 import ListRoom from "./pages/hotelOwner/ListRoom";
 import Dashboard from "./pages/hotelOwner/Dashboard";
-
+import {Toaster} from 'react-hot-toast'
+import { useAppContext } from "./conext/AppContext";
 const App = () => {
 
     const isOwnerPath = useLocation().pathname.includes("owner");
+    const {showHotelReg}=useAppContext();
 
     return (
         <div>
+            <Toaster />
             {!isOwnerPath && <Navbar />}
-            {false &&  <HotelReg />}
+            {showHotelReg &&  <HotelReg />}
             {/*hidden when we open it shows the form*/}
 
             <div className='min-h-[70vh]'>
