@@ -37,9 +37,9 @@ const clerkWebhooks = async (req, res) => {
         }
 
         // Get email safely
-        const email = data.email_addresses?.find(
-            (item) => item.email_address
-        )?.email_address || "";
+        const email = data.email_addresses
+    ?.find((item) => item?.email_address)
+    ?.email_address || "";
 
         // Prepare user details
         const userData = {
