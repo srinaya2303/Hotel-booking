@@ -1,27 +1,18 @@
-
 import mongoose from "mongoose";
 
-// Function to connect MongoDB database
 const connectDB = async () => {
     try {
-
-        // Listen for successful database connection
-        mongoose.connection.on('connected', () => {
-            console.log("Database connected");
+        await mongoose.connect(process.env.MONGODB_URI, {
+            dbName: "hotel-booking"
         });
 
-        // Connect to MongoDB using connection URL
-        await mongoose.connect(
-            `${process.env.MONGODB_URI}/hotel-booking`
-        );
+        console.log("Database connected!");
+        console.log("Host:", mongoose.connection.host);
+        console.log("Database:", mongoose.connection.name);
 
     } catch (error) {
-
-        // Display database connection error
-        console.log(error.message);
-
+        console.log("Database connection error:", error.message);
     }
 };
 
-// Export function to use in other files
 export default connectDB;

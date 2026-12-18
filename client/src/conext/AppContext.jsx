@@ -1,6 +1,11 @@
 
 import axios from "axios";
-import { createContext, useContext, useState, useEffect } from "react";
+import {
+    createContext,
+    useContext,
+    useState,
+    useEffect
+} from "react";
 import { useNavigate } from "react-router-dom";
 import { useUser, useAuth } from "@clerk/react";
 import { toast } from "react-hot-toast";
@@ -15,7 +20,11 @@ export const AppProvider = ({ children }) => {
     const navigate = useNavigate();
 
     const { user, isLoaded: userLoaded } = useUser();
-    const { getToken, isLoaded: authLoaded, isSignedIn } = useAuth();
+    const {
+        getToken,
+        isLoaded: authLoaded,
+        isSignedIn
+    } = useAuth();
 
     const [isOwner, setIsOwner] = useState(false);
     const [showHotelReg, setShowHotelReg] = useState(false);
@@ -31,6 +40,10 @@ export const AppProvider = ({ children }) => {
                     Authorization: `Bearer ${token}`
                 }
             });
+
+            // Check user data
+            console.log("USER DATA:", data);
+            console.log("USER ROLE:", data.role);
 
             if (data.success) {
                 setIsOwner(data.role === "hotelOwner");
