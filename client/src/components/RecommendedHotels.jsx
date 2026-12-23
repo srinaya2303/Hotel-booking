@@ -8,26 +8,29 @@ const RecommendedHotels = () => {
     const { rooms, searchedCities } = useAppContext()
 
     const recommended = useMemo(() => {
-        if (!searchedCities.length) return rooms
+        let base = rooms;
 
-        const normalizedCities = searchedCities
-            .filter(Boolean)
-            .map(city => city.trim().toLowerCase())
+        if (searchedCities.length) {
+            const normalizedCities = searchedCities
+                .filter(Boolean)
+                .map(city => city.trim().toLowerCase())
 
-        const filtered = rooms.filter(room => {
-            const hotelCity = room.hotel?.city?.toLowerCase() || ''
-            const hotelName = room.hotel?.name?.toLowerCase() || ''
-            const hotelAddress = room.hotel?.address?.toLowerCase() || ''
+            const filtered = rooms.filter(room => {
+                const hotelCity = room.hotel?.city?.toLowerCase() || ''
+                const hotelName = room.hotel?.name?.toLowerCase() || ''
+                const hotelAddress = room.hotel?.address?.toLowerCase() || ''
 
-            return normalizedCities.some(
-                city =>
-                    hotelCity.includes(city) ||
-                    hotelName.includes(city) ||
-                    hotelAddress.includes(city)
-            )
-        })
+                return normalizedCities.some(
+                    city =>
+                        hotelCity.includes(city) ||
+                        hotelName.includes(city) ||
+                        hotelAddress.includes(city)
+                )
+            })
 
-        const base = filtered.length > 0 ? filtered : rooms
+            if (filtered.length > 0) base = filtered;
+        }
+
         if (base.length >= 4) return base.slice(0, 4)
 
         const existingIds = new Set(base.map(r => r._id))
