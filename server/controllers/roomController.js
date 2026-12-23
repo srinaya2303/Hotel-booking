@@ -2,6 +2,7 @@
 import Hotel from "../models/Hotel.js";
 import Room from "../models/Room.js";
 import cloudinary from "cloudinary";
+import fs from "fs";
 
 // API to create a new room
 export const createRoom = async (req, res) => {
@@ -36,11 +37,17 @@ export const createRoom = async (req, res) => {
             });
         }
 
-        // Upload images to Cloudinary
+        // Upload images to Cloudinary (with base64 fallback if Cloudinary fails)
         const images = await Promise.all(
             req.files.map(async (file) => {
-                const result = await cloudinary.v2.uploader.upload(file.path);
-                return result.secure_url;
+                try {
+                    const result = await cloudinary.v2.uploader.upload(file.path);
+                    return result.secure_url;
+                } catch (uploadErr) {
+                    console.log("Cloudinary upload failed, using base64 fallback:", uploadErr.message);
+                    const fileData = fs.readFileSync(file.path);
+                    return `data:${file.mimetype};base64,${fileData.toString("base64")}`;
+                }
             })
         );
 
