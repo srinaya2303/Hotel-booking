@@ -9,6 +9,7 @@ import AllRooms from './pages/AllRooms';
 import RoomDetails from './pages/RoomDetails';
 import MyBookings from "./pages/MyBookings";
 import HotelReg from "./components/HotelReg";
+import Loader from "./components/Loader";
 
 import Layout from "./pages/hotelOwner/Layout";
 import AddRoom from "./pages/hotelOwner/AddRoom";
@@ -50,6 +51,8 @@ const App = () => {
                     <Route path='/rooms/:id' element={<RoomDetails />} />
 
                     <Route path='/my-bookings' element={<MyBookings />} />
+                      <Route path='/loader/:nextUrl' element={<Loader />} />
+
 
                     <Route
                         path='/owner'

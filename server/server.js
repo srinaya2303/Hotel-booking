@@ -5,6 +5,7 @@ import cors from "cors";
 import connectDB from "./configs/db.js";
 import { clerkMiddleware } from "@clerk/express";
 import clerkWebhooks from "./controllers/clerkWebhooks.js";
+import { stripeWebhooks } from "./controllers/stripeWebhooks.js";
 
 import userRouter from "./routes/userRoutes.js";
 import hotelRouter from "./routes/hotelRoutes.js";
@@ -19,6 +20,8 @@ connectDB();
 connectCloudinary();
 
 app.use(cors());
+//api to liaten web hooks
+app.post('/api/stripe',express.raw({type:"application/json"}),stripeWebhooks);
 
 app.use(async (req, res, next) => {
     try {
