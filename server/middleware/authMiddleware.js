@@ -1,6 +1,6 @@
 
 import User from "../models/User.js";
-import { getAuth } from "@clerk/express";
+import { clerkClient, getAuth } from "@clerk/express";
 
 export const protect = async (req, res, next) => {
     try {
@@ -13,12 +13,22 @@ export const protect = async (req, res, next) => {
             });
         }
 
-        const user = await User.findById(userId);
+        let user = await User.findById(userId);
 
         if (!user) {
-            return res.status(404).json({
-                success: false,
-                message: "User not found"
+            const clerkUser = await clerkClient.users.getUser(userId);
+            const email = clerkUser.emailAddresses?.[0]?.emailAddress || "";
+            const username =
+                `${clerkUser.firstName || ""} ${clerkUser.lastName || ""}`.trim() ||
+                clerkUser.username ||
+                email.split("@")[0] ||
+                "User";
+
+            user = await User.create({
+                _id: userId,
+                email,
+                username,
+                image: clerkUser.imageUrl || ""
             });
         }
 
