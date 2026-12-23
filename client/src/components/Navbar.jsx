@@ -212,11 +212,15 @@ const Navbar = () => {
                     <button
                         className="border px-4 py-1 text-sm font-light rounded-full cursor-pointer"
                         onClick={() => {
-                            navigate(isOwner ? '/owner' : '/owner');
+                            if (isOwner) {
+                                navigate('/owner');
+                            } else {
+                                setShowHotelReg(true);
+                            }
                             setIsMenuOpen(false);
                         }}
                     >
-                        Dashboard
+                        {isOwner ? 'Dashboard' : 'List Your Hotel'}
                     </button>
                 )}
 

@@ -1,24 +1,21 @@
-
 import React from 'react'
-import { roomsDummyData } from '../assets/assets'
-import HotelCard from '../assets/HotelCard'
 import Title from './Title'
-import { useNavigate } from 'react-router-dom'
+import HotelCard from '../assets/HotelCard'
+import { useAppContext } from '../conext/AppContext'
 
 const FeatureDestination = () => {
+  const { rooms, navigate } = useAppContext()
 
-  const navigate = useNavigate()
-
-  return (
+  return rooms.length > 0 && (
     <div className='flex flex-col items-center px-6 md:px-16 lg:px-24 bg-slate-50 py-20'>
 
       <Title
-        title='Featured Destinations'
-        subTitle='Discover the perfect stay for your next journey. Explore our handpicked hotels and enjoy comfort, convenience, and unforgettable experiences.'
+        title='Featured Destination'
+        subTitle='Discover our handpicked selection of exceptional properties around the world, offering unparalleled luxury and unforgettable experiences.'
       />
 
       <div className='flex flex-wrap items-center justify-center gap-6 mt-20'>
-        {roomsDummyData.slice(0, 4).map((room, index) => (
+        {rooms.slice(0, 4).map((room, index) => (
           <HotelCard
             key={room._id}
             room={room}

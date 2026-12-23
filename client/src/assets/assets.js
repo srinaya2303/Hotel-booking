@@ -38,6 +38,15 @@ import uploadArea from "./uploadArea.svg";
 import totalBookingIcon from "./totalBookingIcon.svg";
 import totalRevenueIcon from "./totalRevenueIcon.svg";
 
+// Ensure Cloudinary images (e.g. .jxl) render in all browsers
+export const formatImageUrl = (url) => {
+    if (!url || typeof url !== 'string') return roomImg1;
+    if (url.includes('res.cloudinary.com') && url.includes('/upload/') && !url.includes('/upload/f_auto')) {
+        return url.replace('/upload/', '/upload/f_auto,q_auto/');
+    }
+    return url;
+};
+
 //using export we can easy use in any compenent
 export const assets = {//you can access any image usimg assets object
     logo,

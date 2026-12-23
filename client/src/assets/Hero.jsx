@@ -1,7 +1,96 @@
-
-import React from 'react'
+import React, { useMemo, useState } from 'react'
+import { useAppContext } from '../conext/AppContext'
+import { cities } from '../assets/assets'
 
 const Hero = () => {
+
+  const {
+    navigate,
+    getToken,
+    axios,
+    user,
+    rooms,
+    setSearchedCities
+  } = useAppContext()
+
+  const [destination, setDestination] = useState("")
+  const [checkIn, setCheckIn] = useState("")
+  const [checkOut, setCheckOut] = useState("")
+  const [guests, setGuests] = useState(1)
+
+  const today = useMemo(() => new Date().toISOString().split('T')[0], [])
+
+  // Include cities from actual database rooms + default cities
+  const destinationOptions = useMemo(() => {
+    const dbCities = rooms
+      .map(room => room.hotel?.city)
+      .filter(Boolean)
+
+    const defaults = [
+      ...cities,
+      "Chennai",
+      "Coimbatore",
+      "Bangalore",
+      "Mumbai",
+      "Delhi",
+      "Hyderabad",
+      "Kochi",
+      "Ooty"
+    ]
+
+    return Array.from(new Set([...dbCities, ...defaults]))
+  }, [rooms])
+
+  const onSearch = async (e) => {
+    e.preventDefault()
+
+    const city = destination.trim()
+
+    if (!city) return
+
+    const params = new URLSearchParams()
+    params.set('destination', city)
+    if (checkIn) params.set('checkIn', checkIn)
+    if (checkOut) params.set('checkOut', checkOut)
+    if (guests) params.set('guests', String(guests))
+
+    // Navigate to rooms page
+    navigate(`/rooms?${params.toString()}`)
+    window.scrollTo(0, 0)
+
+    // Update local recent searched cities immediately
+    setSearchedCities((prev) => {
+      const updated = [
+        city,
+        ...prev.filter(item => item.toLowerCase() !== city.toLowerCase())
+      ]
+      return updated.slice(0, 3)
+    })
+
+    // Save recent search to backend if logged in
+    if (user) {
+      try {
+        const token = await getToken()
+        if (token) {
+          await axios.post(
+            '/api/user/store-recent-search',
+            { recentSearchedCity: city },
+            {
+              headers: {
+                Authorization: `Bearer ${token}`
+              }
+            }
+          )
+        }
+      } catch (error) {
+        console.log(
+          "Recent search error:",
+          error.response?.data || error.message
+        )
+      }
+    }
+  }
+
   return (
     <div className='flex flex-col items-start justify-center px-6 md:px-16 lg:px-24 xl:px-32 text-white bg-[url("/src/assets/heroImage.png")] bg-no-repeat bg-cover bg-center h-screen'>
 
@@ -13,12 +102,15 @@ const Hero = () => {
         Discover Your Perfect Gateway Destination
       </h1>
 
-      <p>
-        Unparalleled luxury and comfort await at the world's most exclusive hotels and resorts. Start your journey today.
+      <p className='max-w-130 mt-2 text-sm md:text-base'>
+        Unparalleled luxury and comfort await at the world&apos;s most exclusive hotels and resorts. Start your journey today.
       </p>
 
-      <form className='bg-white text-gray-500 rounded-lg px-6 py-4 mt-8 flex flex-col md:flex-row max-md:items-start gap-4 max-md:mx-auto'>
- 
+      <form
+        onSubmit={onSearch}
+        className='bg-white text-gray-500 rounded-lg px-6 py-4 mt-8 flex flex-col md:flex-row max-md:items-start gap-4 max-md:mx-auto'
+      >
+
         {/* Destination */}
         <div>
           <div className='flex items-center gap-2'>
@@ -26,6 +118,8 @@ const Hero = () => {
           </div>
 
           <input
+            onChange={(e) => setDestination(e.target.value)}
+            value={destination}
             list='destinations'
             id="destinationInput"
             type="text"
@@ -35,15 +129,9 @@ const Hero = () => {
           />
 
           <datalist id="destinations">
-            <option value="Chennai" />
-            <option value="Coimbatore" />
-            <option value="Bangalore" />
-            <option value="Chennai" />
-            <option value="Mumbai" />
-            <option value="Delhi" />
-            <option value="Hyderabad" />
-            <option value="Kochi" />
-            <option value="Ooty" />
+            {destinationOptions.map((city) => (
+              <option key={city} value={city} />
+            ))}
           </datalist>
         </div>
 
@@ -56,6 +144,14 @@ const Hero = () => {
           <input
             id="checkIn"
             type="date"
+            value={checkIn}
+            min={today}
+            onChange={(e) => {
+              setCheckIn(e.target.value)
+              if (checkOut && e.target.value >= checkOut) {
+                setCheckOut("")
+              }
+            }}
             className="rounded border border-gray-200 px-3 py-1.5 mt-1.5 text-sm outline-none"
           />
         </div>
@@ -69,6 +165,9 @@ const Hero = () => {
           <input
             id="checkOut"
             type="date"
+            value={checkOut}
+            min={checkIn || today}
+            onChange={(e) => setCheckOut(e.target.value)}
             className="rounded border border-gray-200 px-3 py-1.5 mt-1.5 text-sm outline-none"
           />
         </div>
@@ -82,8 +181,10 @@ const Hero = () => {
             max={4}
             id="guests"
             type="number"
+            value={guests}
+            onChange={(e) => setGuests(e.target.value)}
             className="rounded border border-gray-200 px-3 py-1.5 mt-1.5 text-sm outline-none max-w-16"
-            placeholder="0"
+            placeholder="1"
           />
         </div>
 

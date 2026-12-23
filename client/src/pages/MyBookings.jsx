@@ -1,11 +1,55 @@
-
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import Title from '../components/Title';
-import { userBookingsDummyData, assets } from '../assets/assets';
+import { assets, formatImageUrl } from '../assets/assets';
+import { useAppContext } from '../conext/AppContext';
+import toast from 'react-hot-toast';
 
 const MyBookings = () => {
+  const { axios, getToken, user, currency } = useAppContext();
 
-  const [bookings, setBookings] = useState(userBookingsDummyData);
+  const [bookings, setBookings] = useState([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    let isMounted = true;
+
+    const fetchUserBookings = async () => {
+      if (!user) {
+        if (isMounted) setLoading(false);
+        return;
+      }
+
+      try {
+        const token = await getToken();
+        if (!token) {
+          if (isMounted) setLoading(false);
+          return;
+        }
+
+        const { data } = await axios.get('/api/bookings/user', {
+          headers: { Authorization: `Bearer ${token}` }
+        });
+
+        if (data.success && isMounted) {
+          setBookings(data.bookings || []);
+        } else if (isMounted) {
+          toast.error(data.message);
+        }
+      } catch (error) {
+        if (isMounted) {
+          toast.error(error.response?.data?.message || error.message);
+        }
+      } finally {
+        if (isMounted) setLoading(false);
+      }
+    };
+
+    fetchUserBookings();
+
+    return () => {
+      isMounted = false;
+    };
+  }, [user, axios, getToken]);
 
   return (
     <div className='py-28 md:pb-35 md:pt-32 px-4 md:px-16 lg:px-24 xl:px-32'>
@@ -20,37 +64,38 @@ const MyBookings = () => {
 
         {/* Table Heading */}
         <div className='hidden md:grid md:grid-cols-[3fr_2fr_1fr] w-full border-b border-gray-300 font-medium text-base py-3'>
-
           <div>Hotels</div>
           <div>Date & Timings</div>
           <div>Payment</div>
-
         </div>
 
         {/* Booking Details */}
-        {bookings.map((booking) => (
+        {loading ? (
+          <p className='text-gray-500 mt-8'>Loading bookings...</p>
+        ) : bookings.length === 0 ? (
+          <p className='text-gray-500 mt-8'>No bookings found yet.</p>
+        ) : (
+          bookings.map((booking) => (
+            <div
+              key={booking._id}
+              className='grid grid-cols-1 md:grid-cols-[3fr_2fr_1fr] w-full border-b border-gray-300 py-6'
+            >
 
-          <div
-            key={booking._id}
-            className='grid grid-cols-1 md:grid-cols-[3fr_2fr_1fr] w-full border border-gray-300 py-6'
-          >
-
-            {/* Hotel Details */}
-            <div>
+              {/* Hotel Details */}
               <div className='flex flex-col md:flex-row'>
 
                 <img
-                  src={booking.room.images[0]}
+                  src={formatImageUrl(booking.room?.images?.[0])}
                   alt='hotel-img'
-                  className='w-full md:w-44 rounded shadow object-cover'
+                  className='w-full md:w-44 h-32 rounded shadow object-cover'
                 />
 
                 <div className='flex flex-col gap-1.5 max-md:mt-3 md:ml-4'>
 
                   <p className='font-playfair text-2xl'>
-                    {booking.hotel.name}
+                    {booking.hotel?.name}{' '}
                     <span className='font-inter text-sm'>
-                      ({booking.room.roomType})
+                      ({booking.room?.roomType})
                     </span>
                   </p>
 
@@ -59,48 +104,58 @@ const MyBookings = () => {
                       src={assets.locationIcon}
                       alt='location-icon'
                     />
-                    <span>{booking.hotel.address}</span>
+                    <span>{booking.hotel?.address}</span>
                   </div>
+
+                  <div className='flex items-center gap-1 text-sm text-gray-500'>
+                    <img
+                      src={assets.guestsIcon}
+                      alt='guests-icon'
+                    />
+                    <span>Guests: {booking.guests}</span>
+                  </div>
+
+                  <p className='text-base font-medium'>
+                    Total: {currency}{booking.totalPrice}
+                  </p>
 
                 </div>
               </div>
-            </div>
 
-            {/* Date & Timings */}
-            <div className='flex flex-row md:items-center md:gap-12 mt -3 gap-8'>
-              <div>
-                <p>Check-In:</p>
-                <p className='className="text-gray-500 text-sm"'>
-                  {new Date(booking.checkInDate).toDateString()}
-                </p>
-            </div>
-            <div>
-                <p>Check-Out:</p>
-                <p className='text-gray-500 text-sm'>
-                  {new Date(booking.checkOutDate).toDateString()}
-                </p>
-            </div>
-            </div>
+              {/* Date & Timings */}
+              <div className='flex flex-row md:items-center md:gap-12 mt-3 gap-8'>
+                <div>
+                  <p>Check-In:</p>
+                  <p className='text-gray-500 text-sm'>
+                    {new Date(booking.checkInDate).toDateString()}
+                  </p>
+                </div>
+                <div>
+                  <p>Check-Out:</p>
+                  <p className='text-gray-500 text-sm'>
+                    {new Date(booking.checkOutDate).toDateString()}
+                  </p>
+                </div>
+              </div>
 
-            {/* Payment */}
-            <div className='flex flex-col items-start justify-center pt-3'>
-              <div className='flex items-center gap-2'>
-                <div className={`h-3 w-3 rounded-full ${booking.isPaid ? "bg-green-500" : "bg-red-500"}`}></div>
-              <p className={'text-sm ${booking.isPaid ? "text-green-500" : "texr-red-500"}'}>
-              {booking.isPaid ? "Paid":"Unpaid"}
-              </p>
+              {/* Payment */}
+              <div className='flex flex-col items-start justify-center pt-3'>
+                <div className='flex items-center gap-2'>
+                  <div className={`h-3 w-3 rounded-full ${booking.isPaid ? "bg-green-500" : "bg-red-500"}`}></div>
+                  <p className={`text-sm ${booking.isPaid ? "text-green-500" : "text-red-500"}`}>
+                    {booking.isPaid ? "Paid" : "Unpaid"}
+                  </p>
+                </div>
+                {!booking.isPaid && (
+                  <button className='px-4 py-1.5 mt-4 text-xs border border-gray-400 rounded-full hover:bg-gray-50 transition-all cursor-pointer'>
+                    Pay Now
+                  </button>
+                )}
+              </div>
+
             </div>
-            {!booking.isPaid && (
-              <button className='px-4 py-1.5 mt-4 text-xs border border-gray-400
-              rounded-full hover:bg-gray-50 transition-all cursor-pointer'>
-                Pay Now
-              </button>
-            )}
-
-          </div>
-          </div>
-
-        ))}
+          ))
+        )}
 
       </div>
 

@@ -4,154 +4,199 @@ import { Webhook } from "svix";
 
 const clerkWebhooks = async (req, res) => {
     try {
-        // Check webhook secret
-        if (!process.env.CLERK_WEBHOOK_SECRET) {
-            throw new Error("CLERK_WEBHOOK_SECRET is missing");
-        }
+        // 1. Check webhook secret
+        const secret = process.env.CLERK_WEBHOOK_SECRET;
 
-        // Create webhook instance
-        const whook = new Webhook(process.env.CLERK_WEBHOOK_SECRET);
+        if (!secret) {
+            console.error("CLERK_WEBHOOK_SECRET is missing");
 
-        // Get Svix headers
-        const headers = {
-            "svix-id": req.headers["svix-id"],
-            "svix-timestamp": req.headers["svix-timestamp"],
-            "svix-signature": req.headers["svix-signature"],
-        };
-
-        // Verify webhook payload
-        const payload = req.body.toString("utf8");
-whook.verify(payload, headers);
-const evt = JSON.parse(payload);
-
-const { type, data } = evt;
-
-        console.log("WEBHOOK EVENT TYPE:", type);
-        console.log("WEBHOOK USER ID:", data?.id);
-        console.log(
-            "WEBHOOK EMAIL DATA:",
-            JSON.stringify(data?.email_addresses)
-        );
-
-        // Validate user data
-        if (!data || !data.id) {
-            return res.status(400).json({
+            return res.status(500).json({
                 success: false,
-                message: "Invalid webhook data",
+                message: "Webhook secret is missing"
             });
         }
 
-        // Safely get email addresses
+        // 2. Get Svix headers
+        const svixId = req.headers["svix-id"];
+        const svixTimestamp = req.headers["svix-timestamp"];
+        const svixSignature = req.headers["svix-signature"];
+
+        if (!svixId || !svixTimestamp || !svixSignature) {
+            return res.status(400).json({
+                success: false,
+                message: "Missing Svix headers"
+            });
+        }
+
+        // 3. Get raw request body
+        const payload = Buffer.isBuffer(req.body)
+            ? req.body.toString("utf8")
+            : typeof req.body === "string"
+                ? req.body
+                : null;
+
+        if (!payload) {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid webhook body. Raw body required."
+            });
+        }
+
+        // 4. Verify webhook signature
+        const whook = new Webhook(secret);
+
+        let evt;
+
+        try {
+            evt = whook.verify(payload, {
+                "svix-id": svixId,
+                "svix-timestamp": svixTimestamp,
+                "svix-signature": svixSignature
+            });
+        } catch (error) {
+            console.error("Webhook verification failed:", error.message);
+
+            return res.status(400).json({
+                success: false,
+                message: "Invalid webhook signature"
+            });
+        }
+
+        const { type, data } = evt;
+
+        if (!data?.id) {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid Clerk user data"
+            });
+        }
+
+        console.log("WEBHOOK EVENT:", type);
+        console.log("CLERK USER ID:", data.id);
+
+        // 5. Extract email
         const emailAddresses = Array.isArray(data.email_addresses)
             ? data.email_addresses
             : [];
 
         const primaryEmail = emailAddresses.find(
-            (item) => item?.id === data.primary_email_address_id
+            item => item?.id === data.primary_email_address_id
         );
 
         const email =
             primaryEmail?.email_address ||
-            emailAddresses.find(
-                (item) => item?.email_address
-            )?.email_address ||
+            emailAddresses.find(item => item?.email_address)?.email_address ||
             "";
 
-        // User details
+        // 6. Prepare user details
         const userData = {
             username:
                 [data.first_name, data.last_name]
                     .filter(Boolean)
                     .join(" ") || "User",
 
-            image: data.image_url || "",
+            image: data.image_url || ""
         };
 
-        // Handle webhook events
+        // 7. Handle CRUD events
         switch (type) {
 
+            // CREATE USER
             case "user.created": {
 
                 if (!email) {
                     return res.status(400).json({
                         success: false,
-                        message: "Email address not found in Clerk data",
+                        message: "Email address not found"
                     });
                 }
 
-                const savedUser = await User.findByIdAndUpdate(
+                const newUser = await User.findByIdAndUpdate(
                     data.id,
                     {
                         $set: {
                             ...userData,
-                            email: email,
+                            email
                         },
                         $setOnInsert: {
                             _id: data.id,
                             role: "user",
-                            recentSearchedCities: [],
-                        },
+                            recentSearchedCities: []
+                        }
                     },
                     {
                         upsert: true,
                         new: true,
-                        runValidators: true,
+                        runValidators: true
                     }
                 );
 
-                console.log("USER SAVED:", savedUser);
-
+                console.log("USER CREATED:", newUser._id);
                 break;
             }
 
+            // UPDATE USER
             case "user.updated": {
+
+                const updateData = {
+                    ...userData
+                };
+
+                if (email) {
+                    updateData.email = email;
+                }
 
                 const updatedUser = await User.findByIdAndUpdate(
                     data.id,
                     {
-                        $set: {
-                            ...userData,
-                            ...(email ? { email: email } : {}),
-                        },
+                        $set: updateData
                     },
                     {
                         new: true,
-                        runValidators: true,
+                        runValidators: true
                     }
                 );
 
-                console.log("USER UPDATED:", updatedUser);
+                if (!updatedUser) {
+                    console.log("User not found for update:", data.id);
+                } else {
+                    console.log("USER UPDATED:", updatedUser._id);
+                }
 
                 break;
             }
 
+            // DELETE USER
             case "user.deleted": {
 
-                await User.findByIdAndDelete(data.id);
+                const deletedUser = await User.findByIdAndDelete(data.id);
 
-                console.log("USER DELETED:", data.id);
+                console.log(
+                    deletedUser
+                        ? "USER DELETED: " + data.id
+                        : "USER NOT FOUND: " + data.id
+                );
 
                 break;
             }
 
             default: {
-                console.log("Unhandled webhook event:", type);
+                console.log("Unhandled event:", type);
                 break;
             }
         }
 
         return res.status(200).json({
             success: true,
-            message: "Webhook Received",
+            message: "Webhook processed successfully"
         });
 
     } catch (error) {
+        console.error("Clerk Webhook Error:", error);
 
-        console.log("Clerk Webhook Error:", error);
-
-        return res.status(400).json({
+        return res.status(500).json({
             success: false,
-            message: error.message,
+            message: "Webhook processing failed"
         });
     }
 };

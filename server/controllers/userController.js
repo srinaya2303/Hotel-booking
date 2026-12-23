@@ -17,23 +17,36 @@ export const getUserData = async (req, res) => {
         });
     }
 };
+
 // Store User Recent Searched Cities
 export const storeRecentSearchedCities = async (req, res) => {
     try {
-        const { recentSearchedCity } = req.body;
-        const user = await req.user;
+        const rawCity =
+            req.body.recentSearchedCity || req.body.recentSearchCity;
 
-        if (user.recentSearchedCities.length < 3) {
-            user.recentSearchedCities.push(recentSearchedCity);
-        } else {
-            user.recentSearchedCities.shift();
-            user.recentSearchedCities.push(recentSearchedCity);
+        if (!rawCity || typeof rawCity !== "string" || !rawCity.trim()) {
+            return res.status(400).json({
+                success: false,
+                message: "City is required"
+            });
         }
 
+        const city = rawCity.trim();
+        const user = req.user;
+
+        const updated = [
+            city,
+            ...(user.recentSearchedCities || []).filter(
+                (item) => item && item.toLowerCase() !== city.toLowerCase()
+            )
+        ].slice(0, 3);
+
+        user.recentSearchedCities = updated;
         await user.save();
+
         res.json({ success: true, message: "City added" });
 
     } catch (error) {
-        res.json({ success: false, message: error.message });
+        res.status(500).json({ success: false, message: error.message });
     }
 };

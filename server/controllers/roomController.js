@@ -1,117 +1,192 @@
+
 import Hotel from "../models/Hotel.js";
 import Room from "../models/Room.js";
 import cloudinary from "cloudinary";
 
-// API to create a new room for a hotel
+// API to create a new room
 export const createRoom = async (req, res) => {
     try {
         const { roomType, pricePerNight, amenities } = req.body;
 
+        // Check logged-in user
+        if (!req.user) {
+            return res.status(401).json({
+                success: false,
+                message: "User not authenticated"
+            });
+        }
+
+        // Find hotel using Clerk user ID
         const hotel = await Hotel.findOne({
-            owner: req.auth.userId
+            owner: req.user._id
         });
 
-        if (!hotel)
+        if (!hotel) {
+            return res.status(404).json({
+                success: false,
+                message: "No Hotel found. Please register your hotel first."
+            });
+        }
+
+        // Validate room details
+        if (!roomType || !pricePerNight || !amenities || !req.files?.length) {
             return res.json({
                 success: false,
-                message: "No Hotel found"
+                message: "Please fill in all the details"
             });
+        }
 
-        // upload images to cloudinary
-        const uploadImages = req.files.map(async (file) => {
-            const response = await cloudinary.uploader.upload(file.path);
-            return response.secure_url;
-        });
+        // Upload images to Cloudinary
+        const images = await Promise.all(
+            req.files.map(async (file) => {
+                const result = await cloudinary.v2.uploader.upload(file.path);
+                return result.secure_url;
+            })
+        );
 
-        // wait for all uploads to complete
-        const images = await Promise.all(uploadImages);
-
+        // Create room
         await Room.create({
             hotel: hotel._id,
             roomType,
-            pricePerNight: +pricePerNight,
+            pricePerNight: Number(pricePerNight),
             amenities: JSON.parse(amenities),
-            images,
+            images
         });
 
-        res.json({
+        return res.json({
             success: true,
             message: "Room created successfully"
         });
 
     } catch (error) {
-        res.json({
+        console.log("Create Room Error:", error.message);
+
+        return res.status(500).json({
             success: false,
             message: error.message
         });
     }
 };
-// API to get all rooms
+
+
+// API to get all available rooms
 export const getRooms = async (req, res) => {
     try {
         const rooms = await Room.find({
             isAvailable: true
-        }).populate({
-            path: 'hotel',
+        })
+        .populate({
+            path: "hotel",
             populate: {
-                path: 'owner',
-                select: 'image'
+                path: "owner",
+                select: "image"
             }
-        }).sort({ createdAt: -1 });
+        })
+        .sort({ createdAt: -1 });
 
-        res.json({
+        return res.json({
             success: true,
-            rooms
+            rooms: rooms.filter((room) => room.hotel)
         });
 
     } catch (error) {
-        res.json({
+        return res.status(500).json({
             success: false,
             message: error.message
         });
     }
 };
-// API to get all rooms for a specific hotel
+
+
+// API to get rooms belonging to logged-in hotel owner
 export const getOwnerRooms = async (req, res) => {
     try {
+        if (!req.user) {
+            return res.status(401).json({
+                success: false,
+                message: "User not authenticated"
+            });
+        }
+
         const hotelData = await Hotel.findOne({
-            owner: req.auth.userId
+            owner: req.user._id
         });
 
-        const rooms = await Room.find({
-            hotel: hotelData._id.toString()
-        }).populate("hotel");
+        if (!hotelData) {
+            return res.status(404).json({
+                success: false,
+                message: "No Hotel found. Please register your hotel first."
+            });
+        }
 
-        res.json({
+        const rooms = await Room.find({
+            hotel: hotelData._id
+        })
+        .populate("hotel")
+        .sort({ createdAt: -1 });
+
+        return res.json({
             success: true,
-            rooms
+            rooms: rooms.filter((room) => room.hotel)
         });
 
     } catch (error) {
-        res.json({
+        console.log("Get Owner Rooms Error:", error.message);
+
+        return res.status(500).json({
             success: false,
             message: error.message
         });
     }
 };
-// API to toggle availability of a room
+
+
+// API to toggle room availability
 export const toggleRoomAvailability = async (req, res) => {
     try {
         const { roomId } = req.body;
 
-        const roomData = await Room.findById(roomId);
+        if (!req.user) {
+            return res.status(401).json({
+                success: false,
+                message: "User not authenticated"
+            });
+        }
+
+        const hotel = await Hotel.findOne({
+            owner: req.user._id
+        });
+
+        if (!hotel) {
+            return res.status(404).json({
+                success: false,
+                message: "Hotel not found"
+            });
+        }
+
+        const roomData = await Room.findOne({
+            _id: roomId,
+            hotel: hotel._id
+        });
+
+        if (!roomData) {
+            return res.status(404).json({
+                success: false,
+                message: "Room not found"
+            });
+        }
 
         roomData.isAvailable = !roomData.isAvailable;
 
         await roomData.save();
 
-        res.json({
+        return res.json({
             success: true,
-            message: "Room availability Updated"
+            message: "Room availability updated"
         });
 
     } catch (error) {
-        res.json({
+        return res.status(500).json({
             success: false,
             message: error.message
         });
