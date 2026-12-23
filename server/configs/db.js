@@ -1,18 +1,25 @@
 import mongoose from "mongoose";
 
+let cachedPromise = null;
+
 const connectDB = async () => {
-    try {
-        await mongoose.connect(process.env.MONGODB_URI, {
-            dbName: "hotel-booking"
+    if (mongoose.connection.readyState === 1) return;
+
+    if (!cachedPromise) {
+        cachedPromise = mongoose.connect(process.env.MONGODB_URI, {
+            dbName: "hotel-booking",
+            serverSelectionTimeoutMS: 10000
+        }).then((m) => {
+            console.log("Database connected!");
+            return m;
+        }).catch((error) => {
+            cachedPromise = null;
+            console.log("Database connection error:", error.message);
+            throw error;
         });
-
-        console.log("Database connected!");
-        console.log("Host:", mongoose.connection.host);
-        console.log("Database:", mongoose.connection.name);
-
-    } catch (error) {
-        console.log("Database connection error:", error.message);
     }
+
+    await cachedPromise;
 };
 
 export default connectDB;
