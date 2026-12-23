@@ -153,7 +153,7 @@ export const hotelDummyData = {
 export const roomsDummyData = [
     {
         "_id": "67f7647c197ac559e4089b96",
-        "hotel": hotelDummyData,
+        "hotel": { ...hotelDummyData, name: "Urbanza Suites", address: "Main Road 123 Street, 23 Colony", city: "New York" },
         "roomType": "Double Bed",
         "pricePerNight": 399,
         "amenities": ["Room Service", "Mountain View", "Pool Access"],
@@ -165,7 +165,7 @@ export const roomsDummyData = [
     },
     {
         "_id": "67f76452197ac559e4089b8e",
-        "hotel": hotelDummyData,
+        "hotel": { ...hotelDummyData, name: "Grand Horizon", address: "45 Park Avenue, Downtown", city: "Singapore" },
         "roomType": "Double Bed",
         "pricePerNight": 299,
         "amenities": ["Room Service", "Mountain View", "Pool Access"],
@@ -177,7 +177,7 @@ export const roomsDummyData = [
     },
     {
         "_id": "67f76406197ac559e4089b82",
-        "hotel": hotelDummyData,
+        "hotel": { ...hotelDummyData, name: "Royal Crest Resort", address: "88 Ocean Drive, Marina Bay", city: "Dubai" },
         "roomType": "Double Bed",
         "pricePerNight": 249,
         "amenities": ["Free WiFi", "Free Breakfast", "Room Service"],
@@ -189,7 +189,7 @@ export const roomsDummyData = [
     },
     {
         "_id": "67f763d8197ac559e4089b7a",
-        "hotel": hotelDummyData,
+        "hotel": { ...hotelDummyData, name: "Emerald Palace", address: "12 Hilltop Road, Green Valley", city: "London" },
         "roomType": "Single Bed",
         "pricePerNight": 199,
         "amenities": ["Free WiFi", "Room Service", "Pool Access"],
@@ -209,7 +209,7 @@ export const userBookingsDummyData = [
         "_id": "67f76839994a731e97d3b8ce",
         "user": userDummyData,
         "room": roomsDummyData[1],
-        "hotel": hotelDummyData,
+        "hotel": { ...hotelDummyData, name: "Urbanza Suites", address: "Main Road 123 Street, 23 Colony", city: "New York" },
         "checkInDate": "2025-04-30T00:00:00.000Z",
         "checkOutDate": "2025-05-01T00:00:00.000Z",
         "totalPrice": 299,
@@ -225,7 +225,7 @@ export const userBookingsDummyData = [
         "_id": "67f76829994a731e97d3b8c3",
         "user": userDummyData,
         "room": roomsDummyData[0],
-        "hotel": hotelDummyData,
+        "hotel": { ...hotelDummyData, name: "Urbanza Suites", address: "Main Road 123 Street, 23 Colony", city: "New York" },
         "checkInDate": "2025-04-27T00:00:00.000Z",
         "checkOutDate": "2025-04-28T00:00:00.000Z",
         "totalPrice": 399,
@@ -241,7 +241,7 @@ export const userBookingsDummyData = [
         "_id": "67f76810994a731e97d3b8b4",
         "user": userDummyData,
         "room": roomsDummyData[3],
-        "hotel": hotelDummyData,
+        "hotel": { ...hotelDummyData, name: "Urbanza Suites", address: "Main Road 123 Street, 23 Colony", city: "New York" },
         "checkInDate": "2025-04-11T00:00:00.000Z",
         "checkOutDate": "2025-04-12T00:00:00.000Z",
         "totalPrice": 199,
