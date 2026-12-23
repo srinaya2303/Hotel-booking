@@ -310,7 +310,7 @@ export const stripePayment = async (req, res) => {
     const session = await stripeInstance.checkout.sessions.create({
       line_items,
       mode: "payment",
-      success_url: `${origin}/loader/my-bookings`,
+      success_url: `${origin}/loader/my-bookings?session_id={CHECKOUT_SESSION_ID}`,
       cancel_url: `${origin}/my-bookings`,
       metadata: {
         bookingId,
@@ -322,5 +322,31 @@ export const stripePayment = async (req, res) => {
   } catch (error) {
     console.error("Stripe Payment Error:", error);
     res.json({ success: false, message: error.message || "Payment Failed" });
+  }
+};
+
+// Verify Stripe payment after checkout redirect
+export const verifyStripePayment = async (req, res) => {
+  try {
+    const { sessionId } = req.body;
+    if (!sessionId) {
+      return res.status(400).json({ success: false, message: "Session ID is required" });
+    }
+
+    const stripeInstance = new stripe(process.env.STRIPE_SECRET_KEY);
+    const session = await stripeInstance.checkout.sessions.retrieve(sessionId);
+
+    if (session.payment_status === "paid" && session.metadata?.bookingId) {
+      await Booking.findByIdAndUpdate(session.metadata.bookingId, {
+        isPaid: true,
+        paymentMethod: "Stripe",
+      });
+      return res.json({ success: true, message: "Payment verified successfully" });
+    }
+
+    return res.json({ success: false, message: "Payment not completed yet" });
+  } catch (error) {
+    console.error("Verify Stripe Payment Error:", error);
+    return res.status(500).json({ success: false, message: error.message || "Payment verification failed" });
   }
 };

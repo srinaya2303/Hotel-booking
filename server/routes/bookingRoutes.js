@@ -6,7 +6,8 @@ import {
     createBooking,
     getHotelBookings,
     getUserBookings,
-    stripePayment
+    stripePayment,
+    verifyStripePayment
 } from "../controllers/bookingController.js";
 
 import { protect } from "../middleware/authMiddleware.js";
@@ -40,6 +41,12 @@ bookingRouter.post(
     "/stripe-payment",
     protect,
     stripePayment
+);
+
+bookingRouter.post(
+    "/verify-payment",
+    protect,
+    verifyStripePayment
 );
 
 export default bookingRouter;
