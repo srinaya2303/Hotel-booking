@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 
-import { assets, facilityIcons, formatImageUrl } from '../assets/assets';
+import { assets, facilityIcons, formatImageUrl, roomsDummyData } from '../assets/assets';
 import StarRating from '../components/StarRating';
 import { useAppContext } from '../conext/AppContext';
 
@@ -100,11 +100,18 @@ const AllRooms = () => {
         setSelectedSort(option);
     };
 
+    const allRooms = useMemo(() => {
+        if (rooms.length >= 4) return rooms;
+        const existingIds = new Set(rooms.map(r => r._id));
+        const extras = roomsDummyData.filter(r => !existingIds.has(r._id));
+        return [...rooms, ...extras].slice(0, 4);
+    }, [rooms]);
+
     // Filter and sort rooms
     const filteredRooms = useMemo(() => {
         const normalizedDest = destination.toLowerCase();
 
-        let result = rooms.filter(room => {
+        let result = allRooms.filter(room => {
             const matchesRoomType =
                 selectedFilters.roomType.length === 0 ||
                 selectedFilters.roomType.includes(room.roomType);

@@ -12,7 +12,7 @@ const Testimonial = () => {
         title="What Our Guests Say"
         subTitle="Discover what our guests have to say about their unforgettable stays. Read their experiences and see why they love staying with us."
       />
-      <div className="flex flex-wrap items-center  gap-6 mt-20 ">
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mt-20 w-full">
                 {testimonials.map((testimonial) => (
                     <div key={testimonial.id} className="bg-white p-6 rounded-xl shadow">
                         <div className="flex items-center gap-3">
